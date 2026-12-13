@@ -1,0 +1,26 @@
+{
+  "name": "廈門伴遊 — 金門廈門 6 日家庭伴遊",
+  "short_name": "廈門伴遊",
+  "description": "專為長輩與家庭設計的 2027/01/22–01/27 金門廈門小三通 6 日伴遊離線 PWA，整合每日行程、景點視覺導覽卡、即時地圖天氣與去回程機票船班。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F5",
+  "theme_color": "#0F6B6E",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

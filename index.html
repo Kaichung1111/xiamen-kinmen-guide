@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F6B6E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="廈門伴遊" />
+  <title>廈門伴遊｜金門廈門 6 日家庭伴遊</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand-title">
+        <img src="./assets/icon-192.png" alt="廈門伴遊圖示" />
+        <span>廈門伴遊</span>
+      </h1>
+      <button id="seniorToggleBtn" class="senior-toggle" type="button" aria-label="切換長輩友善模式">
+        👁️ <span id="seniorToggleLabel">長輩模式</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="offlineBanner" class="offline-banner hidden" role="status">
+    ☁️ 目前為離線模式｜6 天行程、機票船班與已儲存導覽卡皆可安心瀏覽
+  </div>
+
+  <main id="appRoot" class="main-container"></main>
+
+  <nav class="bottom-nav" aria-label="主要分頁導覽">
+    <button class="nav-item active" data-tab="itinerary" type="button">
+      <span class="nav-icon">📅</span>
+      <span>行程</span>
+    </button>
+    <button class="nav-item" data-tab="guide" type="button">
+      <span class="nav-icon">✨</span>
+      <span>導覽卡</span>
+    </button>
+    <button class="nav-item" data-tab="map" type="button">
+      <span class="nav-icon">🗺️</span>
+      <span>地圖天氣</span>
+    </button>
+    <button class="nav-item" data-tab="transit" type="button">
+      <span class="nav-icon">⛴️</span>
+      <span>交通票券</span>
+    </button>
+  </nav>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modalContent" class="modal-box"></div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
