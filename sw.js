@@ -1,10 +1,10 @@
-const CACHE_NAME = 'xiamen-family-pwa-v3';
+const CACHE_NAME = 'xiamen-family-pwa-v4';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=3',
-  './data.js?v=3',
-  './app.js?v=3',
+  './styles.css?v=4',
+  './data.js?v=4',
+  './app.js?v=4',
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',

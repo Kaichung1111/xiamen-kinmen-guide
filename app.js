@@ -8,17 +8,31 @@
     NOTES: 'xm_day_notes',
     RETURN_FLIGHT: 'xm_return_flight',
     WEATHER_PREFIX: 'xm_weather_',
-    GEMINI_KEY: 'xm_user_gemini_key'
+    GEMINI_KEY: 'xm_user_gemini_key',
+    CHECKLIST: 'xm_checklist_done',
+    FX_RATE: 'xm_fx_rate',
+    PRIVATE_CONTACTS: 'xm_private_contacts',
+    SPEECH_RATE: 'xm_speech_rate'
   };
 
   const state = {
     tab: 'itinerary',
+    toolsSubTab: 'checklist',
+    foodCity: '全部',
     day: 1,
     transitDir: 'outbound',
     seniorMode: localStorage.getItem(STORAGE.SENIOR) === '1',
     doneStops: new Set(JSON.parse(localStorage.getItem(STORAGE.DONE) || '[]')),
+    checklistDone: new Set(JSON.parse(localStorage.getItem(STORAGE.CHECKLIST) || '[]')),
     dayNotes: JSON.parse(localStorage.getItem(STORAGE.NOTES) || '{}'),
     returnFlight: JSON.parse(localStorage.getItem(STORAGE.RETURN_FLIGHT) || 'null'),
+    privateContacts: JSON.parse(localStorage.getItem(STORAGE.PRIVATE_CONTACTS) || '{"driverName":"","driverPhone":"","guideName":"","guidePhone":"","familyNote":""}'),
+    fxRate: Number(localStorage.getItem(STORAGE.FX_RATE) || '4.5') || 4.5,
+    rmbInput: '100',
+    twdInput: '450',
+    expandedStories: new Set(),
+    speakingStopId: null,
+    speechRate: Number(localStorage.getItem(STORAGE.SPEECH_RATE) || '0.95') || 0.95,
     weatherCityId: DATA.weatherCities[0].id,
     weatherInfo: null,
     weatherLoading: false,
@@ -553,6 +567,8 @@
     // Timeline Stops
     dayObj.stops.forEach((stop) => {
       const done = state.doneStops.has(stop.id);
+      const storyOpen = state.expandedStories.has(stop.id);
+      const isSpeaking = state.speakingStopId === stop.id;
       html += '<article class="card ' + (done ? 'stop-done' : '') + '"><div class="card-body">';
       html += '<div class="row-between">';
       html += '<div class="row-gap wrap"><span class="time-badge">' + esc(stop.time) + '</span><span class="tag tag-success">' + esc(stop.pace) + '</span></div>';
@@ -562,8 +578,28 @@
       html += '<h3 class="stop-title" style="margin:10px 0 4px">' + esc(stop.title) + '</h3>';
       html += '<p class="muted" style="margin:0">' + esc(stop.sub) + '</p>';
       html += '<hr class="divider" />';
-      html += '<p style="margin:0 0 12px"><strong>貼心叮嚀：</strong>' + esc(stop.tip) + '</p>';
-      html += '<button class="btn btn-outline btn-full" data-map-stop="' + stop.id + '" type="button">🗺️ 在地圖上查看位置</button>';
+      html += '<p style="margin:0 0 10px"><strong>貼心叮嚀：</strong>' + esc(stop.tip) + '</p>';
+
+      if (stop.story && storyOpen) {
+        html += '<div class="story-box">';
+        html += '<div class="row-between" style="margin-bottom:6px;gap:8px">';
+        html += '<strong>📖 景點小故事</strong>';
+        html += '<button class="btn btn-outline" style="min-height:34px;padding:2px 10px;font-size:0.8rem;white-space:nowrap" data-speech-rate="1" type="button">' +
+          (state.speechRate < 0.85 ? '🐢 長輩慢速' : '🔊 正常語速') + '</button>';
+        html += '</div>';
+        html += '<div>' + esc(stop.story) + '</div>';
+        html += '</div>';
+      }
+
+      html += '<div class="row-gap wrap">';
+      if (stop.story) {
+        html += '<button class="btn btn-soft flex-1" style="min-height:44px;padding:6px 10px;white-space:nowrap" data-story-stop="' + stop.id + '" type="button">' +
+          (storyOpen ? '📖 收合故事' : '📖 景點故事') + '</button>';
+        html += '<button class="btn ' + (isSpeaking ? 'btn-secondary' : 'btn-outline') + '" style="min-height:44px;padding:6px 12px;white-space:nowrap" data-speak-stop="' + stop.id + '" type="button">' +
+          (isSpeaking ? '⏹️ 停止' : '🔊 朗讀') + '</button>';
+      }
+      html += '<button class="btn btn-outline flex-1" style="min-height:44px;padding:6px 10px;white-space:nowrap" data-map-stop="' + stop.id + '" type="button">🗺️ 地圖位置</button>';
+      html += '</div>';
       html += '</div></article>';
     });
 
@@ -614,6 +650,31 @@
         else state.doneStops.add(id);
         localStorage.setItem(STORAGE.DONE, JSON.stringify(Array.from(state.doneStops)));
         render();
+      };
+    });
+    root.querySelectorAll('[data-story-stop]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.storyStop;
+        if (state.expandedStories.has(id)) state.expandedStories.delete(id);
+        else state.expandedStories.add(id);
+        render();
+      };
+    });
+    root.querySelectorAll('[data-speak-stop]').forEach((btn) => {
+      btn.onclick = () => toggleSpeakStop(btn.dataset.speakStop);
+    });
+    root.querySelectorAll('[data-speech-rate]').forEach((btn) => {
+      btn.onclick = () => {
+        state.speechRate = state.speechRate < 0.85 ? 0.95 : 0.72;
+        localStorage.setItem(STORAGE.SPEECH_RATE, String(state.speechRate));
+        showToast(state.speechRate < 0.85 ? '已切換為「長輩慢速語音」' : '已切換為「正常語速」');
+        if (state.speakingStopId) {
+          const curId = state.speakingStopId;
+          stopSpeech(false);
+          toggleSpeakStop(curId);
+        } else {
+          render();
+        }
       };
     });
     root.querySelectorAll('[data-map-stop]').forEach((btn) => {
@@ -967,6 +1028,280 @@
     if (editRf) editRf.onclick = openReturnFlightModal;
   }
 
+  function stopSpeech(shouldRender) {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    state.speakingStopId = null;
+    if (shouldRender) render();
+  }
+
+  function toggleSpeakStop(stopId) {
+    if (!('speechSynthesis' in window)) {
+      showToast('此瀏覽器不支援語音朗讀，請直接展開文字閱讀');
+      return;
+    }
+    if (state.speakingStopId === stopId) {
+      stopSpeech(true);
+      return;
+    }
+    const stop = allStops().find((s) => s.id === stopId);
+    if (!stop) return;
+    state.expandedStories.add(stopId);
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(stop.title + '。' + (stop.story || stop.tip));
+    utter.lang = 'zh-TW';
+    utter.rate = state.speechRate;
+    utter.onend = () => {
+      if (state.speakingStopId === stopId) {
+        state.speakingStopId = null;
+        render();
+      }
+    };
+    utter.onerror = () => {
+      state.speakingStopId = null;
+      render();
+    };
+    state.speakingStopId = stopId;
+    render();
+    window.speechSynthesis.speak(utter);
+  }
+
+  function openTaxiCardModal(hotelCard) {
+    openModal(
+      '<div class="taxi-big-modal">' +
+      '<div class="tag tag-primary">🚕 出示給司機看（超大字）</div>' +
+      '<div class="taxi-big-name">' + esc(hotelCard.name) + '</div>' +
+      '<div class="taxi-big-addr">' + esc(hotelCard.address) + '</div>' +
+      '<div class="tip-box" style="text-align:left;font-size:1.08rem">' + esc(hotelCard.note) + '</div>' +
+      '<button id="closeTaxiBtn" class="btn btn-primary btn-full" style="margin-top:16px" type="button">關閉</button>' +
+      '</div>',
+      (box) => {
+        box.querySelector('#closeTaxiBtn').onclick = closeModal;
+      }
+    );
+  }
+
+  function renderTools(root) {
+    let html = '<div class="row-between" style="margin-bottom:8px"><div><h2 style="margin:0">🧳 家庭實用工具箱</h2>';
+    html += '<div class="muted" style="font-size:0.84rem">✓ 免網路、免 API Key，行前到當地皆可用</div></div></div>';
+
+    html += '<div class="segmented">';
+    html += '<button class="' + (state.toolsSubTab === 'checklist' ? 'active' : '') + '" style="white-space:nowrap;font-size:0.86rem" data-tool-sub="checklist" type="button">✅ 行前清單</button>';
+    html += '<button class="' + (state.toolsSubTab === 'food' ? 'active' : '') + '" style="white-space:nowrap;font-size:0.86rem" data-tool-sub="food" type="button">🍜 美食伴手</button>';
+    html += '<button class="' + (state.toolsSubTab === 'emergency' ? 'active' : '') + '" style="white-space:nowrap;font-size:0.86rem" data-tool-sub="emergency" type="button">🆘 聯絡/匯率</button>';
+    html += '</div>';
+
+    if (state.toolsSubTab === 'checklist') {
+      const totalItems = DATA.packingChecklist.reduce((acc, g) => acc + g.items.length, 0);
+      const checkedCount = DATA.packingChecklist.reduce((acc, g) => acc + g.items.filter((it) => state.checklistDone.has(it.id)).length, 0);
+
+      html += '<section class="card"><div class="card-body">';
+      html += '<div class="row-between"><h3 style="margin:0">行前打包檢查進度</h3><span class="tag tag-success">' + checkedCount + ' / ' + totalItems + '</span></div>';
+      html += '<p class="muted" style="margin:6px 0 0;font-size:0.88rem">勾選進度會自動儲存在您的手機裡，不怕遺漏台胞證或常備藥。</p>';
+      html += '</div></section>';
+
+      DATA.packingChecklist.forEach((grp) => {
+        html += '<section class="card"><div class="card-body">';
+        html += '<h3 style="margin:0 0 8px;color:var(--primary)">' + esc(grp.group) + '</h3>';
+        grp.items.forEach((it) => {
+          const isChecked = state.checklistDone.has(it.id);
+          html += '<label class="check-row ' + (isChecked ? 'checked' : '') + '">';
+          html += '<input type="checkbox" data-check-item="' + it.id + '" ' + (isChecked ? 'checked' : '') + ' />';
+          html += '<div><div class="check-title" style="font-weight:700">' + esc(it.title) + '</div>';
+          html += '<div class="muted" style="font-size:0.85rem;margin-top:2px">' + esc(it.note) + '</div></div>';
+          html += '</label>';
+        });
+        html += '</div></section>';
+      });
+
+      html += '<button id="resetChecklistBtn" class="btn btn-outline btn-full" type="button">↺ 重置全部勾選</button>';
+    } else if (state.toolsSubTab === 'food') {
+      const cities = ['全部', ...DATA.foodGuide.map((g) => g.city)];
+      html += '<div class="pill-strip">';
+      cities.forEach((c) => {
+        html += '<button class="chip ' + (state.foodCity === c ? 'active' : '') + '" data-food-city="' + esc(c) + '" type="button">' + esc(c) + '</button>';
+      });
+      html += '</div>';
+
+      html += '<div class="alert-box" style="margin-bottom:12px"><strong>⚠️ 返台海關小叮嚀：</strong>所有<strong>肉類製品</strong>（含肉鬆餅、肉乾、火腿腸、肉粽）皆不可帶回金門與台灣；茶葉、南普陀素餅、貢糖、一條根可安心攜帶！</div>';
+
+      DATA.foodGuide
+        .filter((g) => state.foodCity === '全部' || g.city === state.foodCity)
+        .forEach((grp) => {
+          html += '<section class="card"><div class="card-body">';
+          html += '<h3 style="margin:0 0 10px;color:var(--primary)">📍 ' + esc(grp.city) + '</h3>';
+          grp.items.forEach((item, idx) => {
+            if (idx > 0) html += '<hr class="divider" />';
+            const isOk = item.okReturn.startsWith('✓');
+            html += '<div class="row-between wrap" style="gap:6px">';
+            html += '<strong style="font-size:1.04rem">' + esc(item.name) + '</strong>';
+            html += '<span class="tag ' + (isOk ? 'tag-success' : 'tag-amber') + '">' + esc(item.okReturn) + '</span>';
+            html += '</div>';
+            html += '<div style="margin:4px 0"><span class="tag tag-primary">' + esc(item.tag) + '</span></div>';
+            html += '<p class="muted" style="margin:4px 0 0;font-size:0.92rem">' + esc(item.desc) + '</p>';
+          });
+          html += '</div></section>';
+        });
+    } else {
+      // Currency Converter
+      html += '<section class="card"><div class="card-body">';
+      html += '<div class="row-between" style="margin-bottom:8px"><h3 style="margin:0">💱 人民幣 ↔ 台幣快速換算</h3>';
+      html += '<span class="tag tag-primary">1 RMB ≈ <span id="fxRateLabel">' + state.fxRate + '</span> TWD</span></div>';
+      html += '<div class="row-gap">';
+      html += '<label class="flex-1">人民幣 (¥)<input id="rmbInput" class="input" type="number" inputmode="decimal" value="' + esc(state.rmbInput) + '" /></label>';
+      html += '<label class="flex-1">新台幣 (NT$)<input id="twdInput" class="input" type="number" inputmode="decimal" value="' + esc(state.twdInput) + '" /></label>';
+      html += '</div>';
+      html += '<div class="row-gap wrap" style="margin-top:10px">';
+      [20, 50, 100, 200, 500].forEach((amt) => {
+        html += '<button class="chip" style="padding:6px 10px;font-size:0.82rem" data-quick-rmb="' + amt + '" type="button">¥' + amt + ' ≈ NT$' + Math.round(amt * state.fxRate) + '</button>';
+      });
+      html += '</div>';
+      html += '<label class="muted" style="display:block;font-size:0.84rem;margin-top:6px">調整匯率：<input id="fxRateInput" class="input" style="width:110px;display:inline-block;padding:6px 10px;margin-left:6px" type="number" step="0.05" value="' + state.fxRate + '" /></label>';
+      html += '</div></section>';
+
+      // Hotel Big Address Cards
+      html += '<section class="card"><div class="card-body">';
+      html += '<h3 style="margin:0 0 8px">🚕 飯店大字地址卡（搭車秀給司機）</h3>';
+      DATA.emergencyInfo.hotelCards.forEach((hc, idx) => {
+        html += '<div class="taxi-card">';
+        html += '<div class="tag tag-primary">' + esc(hc.nights) + '</div>';
+        html += '<div style="font-size:1.18rem;font-weight:900;margin:6px 0 4px">' + esc(hc.name) + '</div>';
+        html += '<div class="muted" style="font-size:0.9rem;margin-bottom:8px">' + esc(hc.address) + '</div>';
+        html += '<button class="btn btn-primary btn-full" data-taxi-idx="' + idx + '" type="button">🔍 放大全螢幕給司機看</button>';
+        html += '</div>';
+      });
+      html += '</div></section>';
+
+      // Public Emergency Numbers
+      html += '<section class="card"><div class="card-body">';
+      html += '<h3 style="margin:0 0 8px">🆘 急難與公開諮詢電話</h3>';
+      DATA.emergencyInfo.publicNumbers.forEach((em, idx) => {
+        if (idx > 0) html += '<hr class="divider" />';
+        html += '<div class="row-between" style="gap:8px">';
+        html += '<div><div style="font-weight:800">' + esc(em.label) + '</div><div class="muted" style="font-size:0.84rem">' + esc(em.desc) + '</div></div>';
+        html += '<a class="btn btn-outline" style="white-space:nowrap;flex-shrink:0" href="tel:' + esc(em.number) + '">📞 ' + esc(em.display || em.number) + '</a>';
+        html += '</div>';
+      });
+      html += '</div></section>';
+
+      // Private Contacts (localStorage only)
+      const pc = state.privateContacts;
+      html += '<section class="card"><div class="card-body">';
+      html += '<h3 style="margin:0 0 4px">📱 私人司機／導遊聯絡（僅存自己手機）</h3>';
+      html += '<p class="muted" style="margin:0 0 10px;font-size:0.84rem">為保護隱私，以下資料僅存在這支手機的瀏覽器本機，不會上傳至公開 GitHub。</p>';
+      html += '<div class="row-gap">';
+      html += '<label class="flex-1">包車司機<input id="pcDriverName" class="input" placeholder="例如：王師傅" value="' + esc(pc.driverName) + '" /></label>';
+      html += '<label class="flex-1">司機電話<input id="pcDriverPhone" class="input" type="tel" placeholder="138xxxx" value="' + esc(pc.driverPhone) + '" /></label>';
+      html += '</div>';
+      html += '<div class="row-gap" style="margin-top:8px">';
+      html += '<label class="flex-1">導遊／聯繫人<input id="pcGuideName" class="input" placeholder="姓名" value="' + esc(pc.guideName) + '" /></label>';
+      html += '<label class="flex-1">聯繫電話<input id="pcGuidePhone" class="input" type="tel" placeholder="電話號碼" value="' + esc(pc.guidePhone) + '" /></label>';
+      html += '</div>';
+      html += '<label style="display:block;margin-top:8px">緊急備註<input id="pcFamilyNote" class="input" placeholder="例如：集合地點、緊急家人電話" value="' + esc(pc.familyNote) + '" /></label>';
+      html += '<div class="row-gap" style="margin-top:12px">';
+      html += '<button id="savePrivateContactsBtn" class="btn btn-primary flex-1" type="button">💾 儲存在本機</button>';
+      if (pc.driverPhone) {
+        html += '<a class="btn btn-outline" style="white-space:nowrap" href="tel:' + esc(pc.driverPhone) + '">📞 撥給司機</a>';
+      }
+      html += '</div>';
+      html += '</div></section>';
+    }
+
+    root.innerHTML = html;
+
+    root.querySelectorAll('[data-tool-sub]').forEach((btn) => {
+      btn.onclick = () => {
+        state.toolsSubTab = btn.dataset.toolSub;
+        render();
+      };
+    });
+
+    if (state.toolsSubTab === 'checklist') {
+      root.querySelectorAll('[data-check-item]').forEach((cb) => {
+        cb.onchange = () => {
+          const id = cb.dataset.checkItem;
+          if (cb.checked) state.checklistDone.add(id);
+          else state.checklistDone.delete(id);
+          localStorage.setItem(STORAGE.CHECKLIST, JSON.stringify(Array.from(state.checklistDone)));
+          render();
+        };
+      });
+      const resetBtn = root.querySelector('#resetChecklistBtn');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          state.checklistDone.clear();
+          localStorage.setItem(STORAGE.CHECKLIST, '[]');
+          showToast('已重置行前檢查清單');
+          render();
+        };
+      }
+    } else if (state.toolsSubTab === 'food') {
+      root.querySelectorAll('[data-food-city]').forEach((btn) => {
+        btn.onclick = () => {
+          state.foodCity = btn.dataset.foodCity;
+          render();
+        };
+      });
+    } else {
+      const rmbEl = root.querySelector('#rmbInput');
+      const twdEl = root.querySelector('#twdInput');
+      const fxEl = root.querySelector('#fxRateInput');
+      if (rmbEl && twdEl) {
+        rmbEl.oninput = () => {
+          state.rmbInput = rmbEl.value;
+          const v = parseFloat(rmbEl.value);
+          state.twdInput = Number.isFinite(v) ? String(Math.round(v * state.fxRate)) : '';
+          twdEl.value = state.twdInput;
+        };
+        twdEl.oninput = () => {
+          state.twdInput = twdEl.value;
+          const v = parseFloat(twdEl.value);
+          state.rmbInput = Number.isFinite(v) ? (v / state.fxRate).toFixed(1) : '';
+          rmbEl.value = state.rmbInput;
+        };
+      }
+      if (fxEl) {
+        fxEl.onchange = () => {
+          const r = parseFloat(fxEl.value);
+          if (r > 0) {
+            state.fxRate = r;
+            localStorage.setItem(STORAGE.FX_RATE, String(r));
+            const v = parseFloat(state.rmbInput);
+            if (Number.isFinite(v)) state.twdInput = String(Math.round(v * state.fxRate));
+            render();
+          }
+        };
+      }
+      root.querySelectorAll('[data-quick-rmb]').forEach((btn) => {
+        btn.onclick = () => {
+          const amt = Number(btn.dataset.quickRmb);
+          state.rmbInput = String(amt);
+          state.twdInput = String(Math.round(amt * state.fxRate));
+          render();
+        };
+      });
+      root.querySelectorAll('[data-taxi-idx]').forEach((btn) => {
+        btn.onclick = () => openTaxiCardModal(DATA.emergencyInfo.hotelCards[Number(btn.dataset.taxiIdx)]);
+      });
+      const savePcBtn = root.querySelector('#savePrivateContactsBtn');
+      if (savePcBtn) {
+        savePcBtn.onclick = () => {
+          state.privateContacts = {
+            driverName: root.querySelector('#pcDriverName').value.trim(),
+            driverPhone: root.querySelector('#pcDriverPhone').value.trim(),
+            guideName: root.querySelector('#pcGuideName').value.trim(),
+            guidePhone: root.querySelector('#pcGuidePhone').value.trim(),
+            familyNote: root.querySelector('#pcFamilyNote').value.trim()
+          };
+          localStorage.setItem(STORAGE.PRIVATE_CONTACTS, JSON.stringify(state.privateContacts));
+          showToast('私人聯絡電話已儲存於本機');
+          render();
+        };
+      }
+    }
+  }
+
   function switchTab(tab) {
     state.tab = tab;
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -984,7 +1319,8 @@
     if (state.tab === 'itinerary') renderItinerary(root);
     else if (state.tab === 'guide') renderGuideCards(root);
     else if (state.tab === 'map') renderMapWeather(root);
-    else renderTransit(root);
+    else if (state.tab === 'transit') renderTransit(root);
+    else renderTools(root);
   }
 
   // Event wiring
