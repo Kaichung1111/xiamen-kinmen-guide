@@ -1,10 +1,10 @@
-const CACHE_NAME = 'xiamen-family-pwa-v2';
+const CACHE_NAME = 'xiamen-family-pwa-v3';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './data.js',
-  './app.js',
+  './styles.css?v=3',
+  './data.js?v=3',
+  './app.js?v=3',
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -44,27 +44,40 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Same-origin app shell: Cache-First with background refresh
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
+    // Images: Cache-First for fast offline loading
+    if (url.pathname.includes('/assets/')) {
+      event.respondWith(
+        caches.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((response) => {
             if (response && response.ok) {
               const copy = response.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             }
             return response;
-          })
-          .catch(() => cached || caches.match('./index.html'));
+          });
+        })
+      );
+      return;
+    }
 
-        return cached || networkFetch;
-      })
+    // HTML / JS / CSS: Network-First so updates appear immediately, fallback to cache offline
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((c) => c || caches.match('./index.html')))
     );
     return;
   }
 
-  // External CDN (Leaflet CSS/JS): Stale-While-Revalidate so map library works smoothly
+  // External CDN (Leaflet CSS/JS): Stale-While-Revalidate
   if (url.hostname.includes('unpkg.com')) {
     event.respondWith(
       caches.match(request).then((cached) => {

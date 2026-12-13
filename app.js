@@ -841,9 +841,9 @@
       leafletMap = null;
     }
     leafletMap = window.L.map(mapEl).setView([focused.lat, focused.lng], 13);
-    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 18
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
     }).addTo(leafletMap);
 
     const points = [];
