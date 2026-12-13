@@ -24,7 +24,7 @@
     weatherLoading: false,
     weatherError: '',
     mapDayFilter: null,
-    focusedStopId: 'd2_s2',
+    focusedStopId: 'd1_s4',
     guideImages: {},
     guideLoading: {},
     guideErrors: {},
@@ -108,6 +108,17 @@
     }
   }
 
+  async function deleteGuideImage(dayNumber) {
+    delete state.guideImages[dayNumber];
+    try {
+      const db = await openCardDb();
+      const tx = db.transaction('cards', 'readwrite');
+      tx.objectStore('cards').delete('day_' + dayNumber);
+    } catch (_) {
+      // Ignore storage error
+    }
+  }
+
   function applySeniorMode() {
     document.body.classList.toggle('senior-mode', state.seniorMode);
     const label = document.getElementById('seniorToggleLabel');
@@ -178,7 +189,7 @@
         state.weatherLoading = false;
         state.weatherError = '目前處於離線狀態，且尚無「' + city.name + '」天氣快取。連網後將自動下載保存。';
       }
-      if (state.tab === 'map') render();
+      if (state.tab === 'map' || state.tab === 'itinerary') render();
       return;
     }
 
@@ -187,7 +198,7 @@
     } else {
       state.weatherLoading = true;
     }
-    if (state.tab === 'map') render();
+    if (state.tab === 'map' || state.tab === 'itinerary') render();
 
     try {
       const url =
@@ -256,7 +267,7 @@
       }
     }
 
-    if (state.tab === 'map') render();
+    if (state.tab === 'map' || state.tab === 'itinerary') render();
   }
 
   async function generateGuideCardWithGemini(dayNumber) {
@@ -454,13 +465,23 @@
     html += '<section class="card">';
     html += '<div class="hero-wrap"><img src="./assets/hero.jpg" alt="金門廈門鼓浪嶼插畫" />';
     html += '<div class="hero-overlay"><span class="badge-dark">✓ PWA 離線可用</span>';
-    html += '<div class="hero-title-group"><div class="hero-sub">2027/01/22 – 01/27・全家 6 人</div>';
-    html += '<h2>金門・廈門・土樓 6 日伴遊</h2></div></div></div>';
+    html += '<div class="hero-title-group"><div class="hero-sub">2027/01/22 – 01/27・全家 6 人・純玩訂制</div>';
+    html += '<h2>金門・廈門・詔安・泉州 6 日伴遊</h2></div></div></div>';
     html += '<div class="card-body"><div class="row-gap">';
     html += '<button id="heroSeniorBtn" class="btn ' + (state.seniorMode ? 'btn-secondary' : 'btn-soft') + ' flex-1" type="button">' +
       (state.seniorMode ? '👁️ 長輩高對比大字：開' : '👁️ 開啟長輩友善模式') + '</button>';
     html += '<button id="heroTransitBtn" class="btn btn-outline" type="button">⛴️ 查船班機票</button>';
     html += '</div>';
+
+    // 5-night Hotels Overview Strip
+    if (DATA.hotelsSummary && DATA.hotelsSummary.length) {
+      html += '<div class="note-box" style="margin-top:10px;background:var(--primary-container);color:var(--on-primary-container)">';
+      html += '<div style="font-weight:800;margin-bottom:4px">🏨 五晚住宿總覽</div>';
+      DATA.hotelsSummary.forEach((h) => {
+        html += '<div style="font-size:0.9rem;line-height:1.5"><strong>' + esc(h.nights) + '：</strong>' + esc(h.name) + ' <span class="muted">(' + esc(h.city) + ')</span></div>';
+      });
+      html += '</div>';
+    }
 
     if (state.deferredInstallPrompt) {
       html += '<button id="installPwaBtn" class="btn btn-primary btn-full" style="margin-top:10px" type="button">📲 一鍵安裝「廈門伴遊」到手機桌面</button>';
@@ -477,12 +498,50 @@
     });
     html += '</div>';
 
+    // Compact Daily Weather Bar (No API Key - Open-Meteo, just like UK trip)
+    const dayCity = DATA.weatherCities.find((c) => c.id === dayObj.weatherCityId) || DATA.weatherCities[0];
+    html += '<section class="card" style="border-color:var(--primary)"><div class="card-body" style="padding:12px 14px">';
+    html += '<div class="row-between" style="gap:8px">';
+    html += '<div style="font-weight:800;color:var(--primary)">🌦️ 今日目的地天氣・' + esc(dayCity.name) + '</div>';
+    html += '<button id="gotoWeatherBtn" class="btn btn-outline" style="min-height:34px;padding:4px 10px;font-size:0.84rem;white-space:nowrap;flex-shrink:0" type="button">5日預報 / 地圖</button>';
+    html += '</div>';
+    if (state.weatherInfo && state.weatherInfo.cityId === dayCity.id) {
+      const w = state.weatherInfo;
+      html += '<div class="row-gap wrap" style="margin-top:6px;align-items:center">';
+      html += '<span class="tag tag-primary">' + w.temp + '°C ' + esc(w.text) + '</span>';
+      html += '<span class="tag tag-success">體感 ' + w.apparent + '°C</span>';
+      html += '<span class="muted" style="font-size:0.84rem">💧 濕度 ' + w.humidity + '%・💨 風速 ' + w.wind + ' km/h（免 API Key）</span>';
+      html += '</div>';
+    } else if (state.weatherLoading) {
+      html += '<div class="muted" style="margin-top:6px;font-size:0.88rem">正在從 Open-Meteo 免費查詢即時天氣…</div>';
+    } else {
+      html += '<div class="muted" style="margin-top:6px;font-size:0.88rem">資料來源：Open-Meteo 公開天氣（免 API Key），點右側可查看完整預報。</div>';
+    }
+    html += '</div></section>';
+
     // Day Summary Card
     html += '<section class="card"><div class="card-body">';
     html += '<div class="row-between"><span class="tag tag-primary">Day ' + dayObj.day + '・' + esc(dayObj.region) + '</span>';
     html += '<span style="color:var(--primary);font-weight:800">進度 ' + doneCount + ' / ' + dayObj.stops.length + '</span></div>';
     html += '<h3 style="margin:10px 0 6px">' + esc(dayObj.title) + '</h3>';
     html += '<p class="muted" style="margin:0">' + esc(dayObj.summary) + '</p>';
+
+    // Daily Hotel Box
+    if (dayObj.hotel) {
+      const h = dayObj.hotel;
+      const hotelGmaps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.q);
+      html += '<div class="note-box" style="margin-top:10px;border-left:4px solid var(--secondary)">';
+      html += '<div class="row-between" style="gap:8px;align-items:flex-start">';
+      html += '<div><div style="font-weight:800;color:var(--secondary)">🏨 今晚住宿：' + esc(h.name) + '</div>';
+      html += '<div class="muted" style="font-size:0.86rem;margin-top:2px">' + esc(h.area) + '</div></div>';
+      html += '<a class="btn btn-outline" style="min-height:36px;padding:4px 10px;font-size:0.84rem;white-space:nowrap;flex-shrink:0" href="' + hotelGmaps + '" target="_blank" rel="noopener">📍 導航</a>';
+      html += '</div>';
+      html += '<div style="margin-top:6px;font-size:0.9rem">' + esc(h.note) + '</div>';
+      html += '</div>';
+    } else {
+      html += '<div class="note-box" style="margin-top:10px"><strong>🏠 今晚住宿：</strong>溫暖的家（今日搭小三通與班機返抵台中）</div>';
+    }
+
     html += '<div class="tip-box"><strong>💡 長輩貼心提醒：</strong>' + esc(dayObj.elderNote) + '</div>';
     if (note) {
       html += '<div class="note-box"><strong>📝 家庭備忘（已離線儲存）：</strong><br/>' + esc(note).replace(/\n/g, '<br/>') + '</div>';
@@ -528,10 +587,23 @@
         render();
       };
     }
+    const gotoWeatherBtn = root.querySelector('#gotoWeatherBtn');
+    if (gotoWeatherBtn) {
+      gotoWeatherBtn.onclick = () => {
+        state.weatherCityId = dayCity.id;
+        state.mapDayFilter = dayObj.day;
+        switchTab('map');
+        fetchWeather(dayCity.id);
+      };
+    }
     root.querySelectorAll('[data-day]').forEach((btn) => {
       btn.onclick = () => {
         state.day = Number(btn.dataset.day);
+        const nextDay = DATA.days.find((d) => d.day === state.day);
         render();
+        if (nextDay && nextDay.weatherCityId && state.weatherCityId !== nextDay.weatherCityId) {
+          fetchWeather(nextDay.weatherCityId);
+        }
       };
     });
     root.querySelector('#editNoteBtn').onclick = () => openDayNoteModal(dayObj.day);
@@ -552,40 +624,44 @@
       };
     });
     root.querySelector('#prevDayBtn').onclick = () => {
-      if (state.day > 1) { state.day--; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      if (state.day > 1) {
+        state.day--;
+        const nextDay = DATA.days.find((d) => d.day === state.day);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (nextDay && nextDay.weatherCityId && state.weatherCityId !== nextDay.weatherCityId) {
+          fetchWeather(nextDay.weatherCityId);
+        }
+      }
     };
     root.querySelector('#nextDayBtn').onclick = () => {
-      if (state.day < 6) { state.day++; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      if (state.day < 6) {
+        state.day++;
+        const nextDay = DATA.days.find((d) => d.day === state.day);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (nextDay && nextDay.weatherCityId && state.weatherCityId !== nextDay.weatherCityId) {
+          fetchWeather(nextDay.weatherCityId);
+        }
+      }
     };
   }
 
   function renderGuideCards(root) {
-    const cachedCount = Object.keys(state.guideImages).length;
-    const hasKey = !!(localStorage.getItem(STORAGE.GEMINI_KEY) || '').trim();
-
     let html = '<section class="card"><div class="card-body">';
-    html += '<div class="row-between"><h2 style="margin:0">✨ 每日景點視覺導覽卡</h2><span class="tag tag-success">已離線快取 ' + cachedCount + '/6</span></div>';
-    html += '<p class="muted" style="margin:8px 0 12px">支援呼叫 Nano Banana 生成每日插畫導覽卡，或直接從手機匯入您喜愛的景點照片，儲存後全家人斷網也能大圖瀏覽。</p>';
-    html += '<button id="configKeyBtn" class="btn btn-outline btn-full" type="button">' +
-      (hasKey ? '🔑 已設定本機 Gemini 金鑰（點擊修改）' : '🔑 設定 Nano Banana (Gemini) 金鑰') + '</button>';
+    html += '<div class="row-between"><h2 style="margin:0">✨ 每日景點視覺導覽卡</h2><span class="tag tag-success" style="white-space:nowrap">✓ 6/6 已內建</span></div>';
+    html += '<p class="muted" style="margin:8px 0 0">已預先以 Nano Banana 繪製全 6 天專屬水彩導覽插畫並內建離線快取，免 API Key、斷網也能大圖欣賞！您也可點選「替換照片」換成旅途中拍的全家福。</p>';
     html += '</div></section>';
 
     DATA.days.forEach((d) => {
-      const img = state.guideImages[d.day];
-      const loading = !!state.guideLoading[d.day];
-      const err = state.guideErrors[d.day] || '';
+      const customImg = state.guideImages[d.day];
+      const img = customImg || d.guideImage;
 
       html += '<article class="card">';
       html += '<div class="guide-img-box">';
-      if (loading) {
-        html += '<div style="text-align:center;padding:20px"><strong>✨ Nano Banana 正在繪製 Day ' + d.day + ' 導覽卡…</strong><br/><span class="muted">約需 15–40 秒，完成後自動離線儲存</span></div>';
-      } else if (img) {
-        html += '<img src="' + img + '" alt="Day ' + d.day + ' 視覺導覽圖" data-zoom-day="' + d.day + '" />';
-        html += '<span class="badge-dark" style="position:absolute;top:10px;left:10px">✓ 已離線儲存</span>';
-        html += '<span class="badge-dark" style="position:absolute;bottom:10px;right:10px;color:#fff">🔍 點圖放大</span>';
-      } else {
-        html += '<div style="text-align:center;padding:20px"><div style="font-size:2rem">🎨</div><strong>尚未建立 Day ' + d.day + ' 視覺插畫</strong><br/><span class="muted">可點下方按鈕呼叫 Nano Banana 繪製或匯入照片</span></div>';
-      }
+      html += '<img src="' + img + '" alt="Day ' + d.day + ' 視覺導覽圖" data-zoom-day="' + d.day + '" />';
+      html += '<span class="badge-dark" style="position:absolute;top:10px;left:10px">' + (customImg ? '📷 自訂照片（離線）' : '✓ Nano Banana 插畫') + '</span>';
+      html += '<span class="badge-dark" style="position:absolute;bottom:10px;right:10px;color:#fff">🔍 點圖放大</span>';
       html += '</div>';
 
       html += '<div class="card-body">';
@@ -594,29 +670,39 @@
       d.highlights.forEach((h, i) => {
         html += '<div style="margin:4px 0"><span class="tag tag-primary" style="margin-right:6px">' + (i + 1) + '</span>' + esc(h) + '</div>';
       });
-      html += '<hr class="divider" />';
-      html += '<p style="margin:0 0 10px"><strong>🍜 推薦美食：</strong>' + esc(d.mustEat) + '</p>';
-      if (err) {
-        html += '<div class="alert-box" style="margin-bottom:10px">' + esc(err) + '</div>';
+      if (d.hotel) {
+        html += '<div style="margin:8px 0 0;color:var(--secondary);font-weight:700">🏨 住宿：' + esc(d.hotel.name) + '（' + esc(d.hotel.area) + '）</div>';
       }
+      html += '<hr class="divider" />';
+      html += '<p style="margin:0 0 10px"><strong>🍜 餐食提醒：</strong>' + esc(d.mustEat) + '</p>';
       html += '<div class="row-gap">';
-      html += '<button class="btn btn-primary flex-1" data-gen-day="' + d.day + '" ' + (loading || !state.online ? 'disabled' : '') + ' type="button">✨ ' + (img ? '重新繪製' : 'Nano Banana 繪製') + '</button>';
-      html += '<label class="btn btn-outline" style="cursor:pointer">📷 匯入照片<input type="file" accept="image/*" data-upload-day="' + d.day + '" style="display:none" /></label>';
+      html += '<button class="btn btn-primary flex-1" data-zoom-btn="' + d.day + '" type="button">🔍 大圖賞析</button>';
+      html += '<label class="btn btn-outline" style="cursor:pointer;white-space:nowrap">📷 替換照片<input type="file" accept="image/*" data-upload-day="' + d.day + '" style="display:none" /></label>';
+      if (customImg) {
+        html += '<button class="btn btn-outline" style="white-space:nowrap" data-reset-day="' + d.day + '" type="button">↩️ 恢復插畫</button>';
+      }
       html += '</div>';
       html += '</div></article>';
     });
 
     root.innerHTML = html;
 
-    root.querySelector('#configKeyBtn').onclick = () => openGeminiKeyModal(null);
-    root.querySelectorAll('[data-gen-day]').forEach((btn) => {
-      btn.onclick = () => generateGuideCardWithGemini(Number(btn.dataset.genDay));
-    });
+    const openDayZoom = (dNum) => {
+      const dayObj = DATA.days.find((d) => d.day === dNum);
+      if (dayObj) openZoomModal(dayObj, state.guideImages[dNum] || dayObj.guideImage);
+    };
     root.querySelectorAll('[data-zoom-day]').forEach((imgEl) => {
-      imgEl.onclick = () => {
-        const dNum = Number(imgEl.dataset.zoomDay);
-        const dayObj = DATA.days.find((d) => d.day === dNum);
-        if (dayObj && state.guideImages[dNum]) openZoomModal(dayObj, state.guideImages[dNum]);
+      imgEl.onclick = () => openDayZoom(Number(imgEl.dataset.zoomDay));
+    });
+    root.querySelectorAll('[data-zoom-btn]').forEach((btn) => {
+      btn.onclick = () => openDayZoom(Number(btn.dataset.zoomBtn));
+    });
+    root.querySelectorAll('[data-reset-day]').forEach((btn) => {
+      btn.onclick = async () => {
+        const dNum = Number(btn.dataset.resetDay);
+        await deleteGuideImage(dNum);
+        showToast('已恢復 Day ' + dNum + ' 預設水彩插畫');
+        render();
       };
     });
     root.querySelectorAll('[data-upload-day]').forEach((input) => {
@@ -642,8 +728,8 @@
       ? allStops().filter((s) => s.dayNumber === state.mapDayFilter)
       : allStops();
 
-    let html = '<div class="row-between" style="margin-bottom:6px"><h2 style="margin:0">🌤️ 即時天氣與穿衣建議</h2>';
-    html += '<button id="refreshWeatherBtn" class="btn btn-outline" style="min-height:42px;padding:6px 14px" type="button">🔄 更新</button></div>';
+    let html = '<div class="row-between" style="margin-bottom:6px;gap:8px"><div><h2 style="margin:0">🌤️ 即時天氣與穿衣建議</h2><div class="muted" style="font-size:0.8rem">✓ 免 API Key・Open-Meteo 公開天氣預報</div></div>';
+    html += '<button id="refreshWeatherBtn" class="btn btn-outline" style="min-height:42px;padding:6px 14px;white-space:nowrap;flex-shrink:0" type="button">🔄 更新</button></div>';
 
     html += '<div class="pill-strip">';
     DATA.weatherCities.forEach((c) => {
@@ -684,7 +770,8 @@
 
     // Interactive Map Card
     html += '<section class="card"><div class="card-body">';
-    html += '<h2 style="margin:0 0 8px">📍 廈門・金門・土樓景點地圖</h2>';
+    html += '<h2 style="margin:0 0 4px">📍 廈門・詔安・泉州・金門景點地圖</h2>';
+    html += '<div class="muted" style="font-size:0.82rem;margin-bottom:8px">✓ 免 API Key・OpenStreetMap 互動地圖＋每日路線串聯</div>';
     html += '<div class="pill-strip">';
     html += '<button class="chip ' + (state.mapDayFilter === null ? 'active' : '') + '" data-map-day="all" type="button">全部 6 天</button>';
     for (let d = 1; d <= 6; d++) {
@@ -759,7 +846,9 @@
       maxZoom: 18
     }).addTo(leafletMap);
 
+    const points = [];
     stops.forEach((s) => {
+      points.push([s.lat, s.lng]);
       const isFocused = s.id === focused.id;
       const bg = isFocused ? '#C85A3A' : '#0F6B6E';
       const sz = isFocused ? 34 : 28;
@@ -773,6 +862,11 @@
       marker.bindPopup('<strong>Day ' + s.dayNumber + ' ' + esc(s.time) + '</strong><br/>' + esc(s.title));
       if (isFocused) marker.openPopup();
     });
+
+    if (state.mapDayFilter !== null && points.length > 1) {
+      window.L.polyline(points, { color: '#0F6B6E', weight: 3, opacity: 0.72, dashArray: '7 8' }).addTo(leafletMap);
+      leafletMap.fitBounds(points, { padding: [36, 36], maxZoom: 14 });
+    }
   }
 
   function renderFerryCardHtml(ferry, dirLabel) {
@@ -797,7 +891,7 @@
   function renderTransit(root) {
     let html = '<div class="row-between"><div><h2 style="margin:0">機票與小三通船班總覽</h2>';
     html += '<div class="muted" style="font-size:0.85rem">✓ 全部 6 位旅客票號已離線保存</div></div>';
-    html += '<button id="transitSeniorBtn" class="btn btn-outline" style="padding:6px 12px" type="button">' + (state.seniorMode ? '👁️ 高對比大字中' : '👁️ 長輩模式') + '</button></div>';
+    html += '<button id="transitSeniorBtn" class="btn btn-outline" style="padding:6px 12px;white-space:nowrap;flex-shrink:0" type="button">' + (state.seniorMode ? '👁️ 高對比大字中' : '👁️ 長輩模式') + '</button></div>';
 
     html += '<div class="segmented">';
     html += '<button class="' + (state.transitDir === 'outbound' ? 'active' : '') + '" data-dir="outbound" type="button">去程・1/22 (五)</button>';
@@ -929,5 +1023,6 @@
   applySeniorMode();
   updateOnlineBanner();
   loadCachedGuideImages();
+  fetchWeather(DATA.days[0].weatherCityId);
   render();
 })();

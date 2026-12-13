@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xiamen-family-pwa-v1';
+const CACHE_NAME = 'xiamen-family-pwa-v2';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,13 @@ const APP_SHELL_ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/hero.jpg',
-  './assets/weather-coast.jpg'
+  './assets/weather-coast.jpg',
+  './assets/day1.jpg',
+  './assets/day2.jpg',
+  './assets/day3.jpg',
+  './assets/day4.jpg',
+  './assets/day5.jpg',
+  './assets/day6.jpg'
 ];
 
 self.addEventListener('install', (event) => {
