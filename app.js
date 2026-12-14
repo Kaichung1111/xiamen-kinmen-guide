@@ -982,34 +982,28 @@
       html += '<div class="tip-box" style="margin:0 0 14px">🚐 <strong>金門轉乘接駁：尚義機場 → 水頭碼頭</strong><br/>15:30 落地後領行李搭車約 15 分鐘抵達碼頭，17:00 開船前時間充裕。</div>';
       html += '<div class="tag tag-primary" style="display:block;padding:10px 14px;border-radius:12px;margin-bottom:10px">⛴️ 去程第 2 段｜小三通客輪（6 人同船）</div>';
       html += renderFerryCardHtml(DATA.outboundFerry, '去程');
-      html += '<div class="alert-box"><strong>⚠️ 出發前姓名核對小提醒：</strong><br/>立榮機票（5GSZ2U）旅客 4 顯示「廖德昭」，小三通船票（P0TQ38）旅客 4 顯示「廖昭德」，建議出發前再次確認與身分證及台胞證完全一致。</div>';
     } else {
       html += '<div class="tag tag-primary" style="display:block;padding:10px 14px;border-radius:12px;margin-bottom:10px">⛴️ 回程第 1 段｜小三通客輪（6 人同船）</div>';
       html += renderFerryCardHtml(DATA.returnFerry, '回程');
-      html += '<div class="tip-box" style="margin:0 0 14px">🚐 <strong>金門轉乘接駁：水頭碼頭 → 尚義機場</strong><br/>12:30 廈門五通開船，約 13:00 抵水頭碼頭；通關後車程約 15 分鐘到尚義機場。</div>';
-      html += '<div class="tag tag-secondary" style="display:block;padding:10px 14px;border-radius:12px;margin-bottom:10px">✈️ 回程第 2 段｜金門 → 台中班機</div>';
+      html += '<div class="tip-box" style="margin:0 0 14px">🚐 <strong>金門轉乘接駁：水頭碼頭 → 尚義機場</strong><br/>12:30 廈門五通開船，約 13:00 抵水頭碼頭；通關後車程約 15 分鐘到尚義機場，15:20 起飛前時間充裕。</div>';
+      html += '<div class="tag tag-secondary" style="display:block;padding:10px 14px;border-radius:12px;margin-bottom:10px">✈️ 回程第 2 段｜國內線飛機（共 2 組訂位・6 人同班機）</div>';
 
-      const rf = state.returnFlight;
-      html += '<article class="card"><div class="card-body">';
-      if (!rf || !rf.flightNo) {
-        html += '<h3 style="margin:0 0 6px">尚待補登回程班機（金門 KNH → 台中 RMQ）</h3>';
-        html += '<p class="muted" style="margin:0 0 14px">訂好 1/27 回程機票後，點下方按鈕輸入班機號碼、起飛時間與訂位代號，系統會離線保存。</p>';
-        html += '<button id="editRfBtn" class="btn btn-primary btn-full" type="button">✏️ 補登／修改回程航班</button>';
-      } else {
-        html += '<div class="row-between"><div><div style="color:var(--secondary);font-weight:800">' + esc(rf.airline) + '・' + esc(rf.flightNo) + '</div>';
-        html += '<div class="muted" style="font-size:0.86rem">2027 / 01 / 27 (三) 金門 KNH → 台中 RMQ</div></div>';
-        if (rf.pnr) html += '<div class="pnr-box"><div style="font-size:0.74rem">訂位代號</div><div class="pnr-code">' + esc(rf.pnr) + '</div></div>';
-        html += '</div>';
-        html += '<div class="route-box"><div><div class="route-time">' + esc(rf.departTime || '--:--') + '</div><div>金門 (KNH)</div></div>';
-        html += '<div>✈️</div>';
-        html += '<div style="text-align:right"><div class="route-time">' + esc(rf.arriveTime || '--:--') + '</div><div>台中 (RMQ)</div></div></div>';
-        if (rf.note) html += '<p class="muted" style="margin:0 0 12px">備註：' + esc(rf.note) + '</p>';
-        html += '<div class="row-gap">';
-        if (rf.pnr) html += '<button class="btn btn-primary flex-1" data-copy-label="回程機票代號" data-copy-code="' + esc(rf.pnr) + '" type="button">📋 複製代號</button>';
-        html += '<button id="editRfBtn" class="btn btn-outline flex-1" type="button">✏️ 修改航班</button>';
-        html += '</div>';
-      }
-      html += '</div></article>';
+      (DATA.returnFlights || []).forEach((f) => {
+        html += '<article class="card"><div class="card-body">';
+        html += '<div class="row-between"><div><div style="color:var(--secondary);font-weight:800">' + esc(f.airline) + '・' + esc(f.flightNo) + '</div>';
+        html += '<div class="muted" style="font-size:0.86rem">' + esc(f.date) + '・' + esc(f.aircraft) + '</div></div>';
+        html += '<div class="pnr-box"><div style="font-size:0.74rem">訂位代號</div><div class="pnr-code">' + esc(f.pnr) + '</div></div></div>';
+        html += '<div class="route-box"><div><div class="route-time">' + esc(f.departTime) + '</div><div>' + esc(f.departCity) + '</div></div>';
+        html += '<div style="text-align:center">✈️<div class="muted" style="font-size:0.78rem">' + esc(f.duration) + '</div></div>';
+        html += '<div style="text-align:right"><div class="route-time">' + esc(f.arriveTime) + '</div><div>' + esc(f.arriveCity) + '</div></div></div>';
+        html += '<div style="font-weight:800;margin-bottom:6px">同組旅客與電子機票號碼（' + f.passengers.length + ' 位）</div>';
+        f.passengers.forEach((p) => {
+          html += '<div class="pax-row"><div><strong>' + esc(p.name) + '</strong> ' + (p.senior ? '<span class="tag tag-amber">長輩</span>' : '') + '</div>';
+          html += '<span class="muted" style="font-size:0.88rem">' + esc(p.ticket) + '</span></div>';
+        });
+        html += '<button class="btn btn-primary btn-full" style="margin-top:12px" data-copy-label="回程機票訂位代號" data-copy-code="' + esc(f.pnr) + '" type="button">📋 複製訂位代號 ' + esc(f.pnr) + '</button>';
+        html += '</div></article>';
+      });
     }
 
     root.innerHTML = html;

@@ -51,7 +51,7 @@ window.TRIP_DATA = {
     { idx: 1, name: '廖瑞瑜', gender: '女', permit: '0407607302', type: '全票', senior: false },
     { idx: 2, name: '曾愷中', gender: '男', permit: '0672654703', type: '全票', senior: false },
     { idx: 3, name: '廖玉貴', gender: '女', permit: '0133231707', type: '敬老票', senior: true },
-    { idx: 4, name: '廖昭德', gender: '男', permit: '0105452107', type: '敬老票', senior: true },
+    { idx: 4, name: '廖德昭', gender: '男', permit: '0105452107', type: '敬老票', senior: true },
     { idx: 5, name: '廖乙臻', gender: '女', permit: '0405619704', type: '敬老票', senior: true },
     { idx: 6, name: '姚美慧', gender: '女', permit: '0340251105', type: '全票', senior: false }
   ],
@@ -75,6 +75,42 @@ window.TRIP_DATA = {
     arrivePort: '金門水頭碼頭',
     arriveTime: '13:00'
   },
+  returnFlights: [
+    {
+      pnr: 'FXWKMH',
+      airline: '華信航空 Mandarin Airlines',
+      flightNo: 'AE-768',
+      aircraft: '經濟艙・確認',
+      date: '2027 / 01 / 27 (三)',
+      departCity: '金門 (KNH)',
+      departTime: '15:20',
+      arriveCity: '台中 (RMQ)',
+      arriveTime: '16:20',
+      duration: '1小時00分',
+      passengers: [
+        { name: '廖瑞瑜', ticket: '8032339116080', senior: false },
+        { name: '曾愷中', ticket: '8032339116081', senior: false },
+        { name: '廖德昭', ticket: '8032339116082', senior: true },
+        { name: '姚美慧', ticket: '8032339116083', senior: false }
+      ]
+    },
+    {
+      pnr: 'FXUU78',
+      airline: '華信航空 Mandarin Airlines',
+      flightNo: 'AE-768',
+      aircraft: '經濟艙・確認',
+      date: '2027 / 01 / 27 (三)',
+      departCity: '金門 (KNH)',
+      departTime: '15:20',
+      arriveCity: '台中 (RMQ)',
+      arriveTime: '16:20',
+      duration: '1小時00分',
+      passengers: [
+        { name: '廖乙臻', ticket: '8032339115663', senior: true },
+        { name: '廖玉貴', ticket: '8032339115664', senior: true }
+      ]
+    }
+  ],
   days: [
     {
       day: 1, date: '1/22', weekday: '週五', region: '金門 → 廈門', weatherCityId: 'xiamen',
@@ -210,7 +246,7 @@ window.TRIP_DATA = {
         { id: 'd6_s1', time: '08:30', title: '翔鷺飯店早餐＆自由活動', sub: '悠閒整理行李，清點 6 本台胞證、身分證與隨身常備藥品', tip: '所有肉類零食請在廈門吃完，切勿帶過海關以免受罰。', pace: '平緩好走', lat: 24.5138, lng: 118.1172, q: '廈門翔鷺大酒店', story: '最後一天不用早起趕行程，在翔鷺飯店悠閒享用早餐，最後檢查一下房間抽屜與充電器，準備快樂賦歸。' },
         { id: 'd6_s2', time: '10:30', title: '約定時間專車送至廈門五通碼頭', sub: '提前抵達碼頭領票（代號 P0TQ38）與辦理通關', tip: '候船大廳寬敞舒適，有免稅店與座椅可從容候船。', pace: '專車直達', lat: 24.5349, lng: 118.1886, q: '廈門五通客運碼頭', story: '專車直接送達五通客運碼頭大廳門口，無障礙通道寬敞，3 位長輩同樣享敬老優先通關與登船服務。' },
         { id: 'd6_s3', time: '12:30', title: '搭乘「新捷安」客輪返回金門', sub: '廈門五通 → 金門水頭碼頭（航程 30 分，預計 13:00 抵達）', tip: '抵達水頭碼頭辦理入境後，領取行李搭車前往尚義機場。', pace: '客輪平穩', lat: 24.4136, lng: 118.2889, q: '金門水頭碼頭', story: '回程搭乘新捷安客輪橫渡金廈海域，30 分鐘就回到金門水頭碼頭，入境時再次確認行李不含任何肉類或生鮮蔬果。' },
-        { id: 'd6_s4', time: '13:45', title: '金門尚義機場搭機返台中', sub: '可在金門享用午餐或買貢糖，提前 45 分鐘報到搭機返家', tip: '在「交通票券」分頁可補登回程航班資訊離線保存。', pace: '搭機省力', lat: 24.4279, lng: 118.3592, q: '金門尚義機場', story: '在金門享用熱騰騰的現沖牛肉麵或順手買幾盒貢糖、一條根送親友，隨後搭機平安返回台中溫暖的家，為這趟 6 日尋根文化之旅畫下圓滿句點！' }
+        { id: 'd6_s4', time: '15:20', title: '金門尚義機場搭華信 AE-768 返台中', sub: '華信航空 AE-768（15:20 起飛 → 16:20 抵達台中 RMQ，代號 FXWKMH / FXUU78）', tip: '13:00 抵水頭碼頭後時間充裕，可在金門吃牛肉麵或買貢糖，14:20 前至尚義機場華信櫃檯報到。', pace: '搭機省力', lat: 24.4279, lng: 118.3592, q: '金門尚義機場', story: '在金門享用熱騰騰的現沖牛肉麵或順手買幾盒貢糖、一條根送親友，接著搭乘 15:20 華信航空 AE-768 班機，16:20 平安返抵台中溫暖的家，為這趟 6 日尋根文化之旅畫下圓滿句點！' }
       ]
     }
   ],
